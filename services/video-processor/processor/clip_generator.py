@@ -27,23 +27,42 @@ class ClipGenerator:
         self.processing_dir.mkdir(parents=True, exist_ok=True)
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
-    def create_clip(self, job: Job, suggestion: ClipSuggestion,
-                    clip_index: int) -> Path:
-        """Create a clip from source video"""
+    def create_clip(self, job, suggestion, clip_index: int) -> Path:
+        """Create a clip from source video
 
-        source_path = Path(job.video_path)
+        Args:
+            job: Job object or dict with video_path and id
+            suggestion: ClipSuggestion object or dict with title, start_time, end_time
+            clip_index: Index of clip being created
+        """
+        # Handle both object and dict for job
+        if isinstance(job, dict):
+            source_path = Path(job.get('video_path', job.get('videoPath', '')))
+            job_id = job.get('id', 'unknown')
+        else:
+            source_path = Path(job.video_path)
+            job_id = job.id
+
+        # Handle both object and dict for suggestion
+        if isinstance(suggestion, dict):
+            title = suggestion.get('title', f'clip_{clip_index}')
+            start_time = suggestion.get('start_time', 0)
+            end_time = suggestion.get('end_time', 10)
+        else:
+            title = suggestion.title
+            start_time = suggestion.start_time
+            end_time = suggestion.end_time
 
         # Generate output filename
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        safe_title = self._sanitize_filename(suggestion.title)
-        output_filename = f"{job.id}_{clip_index:02d}_{safe_title}_{timestamp}.mp4"
+        safe_title = self._sanitize_filename(title)
+        output_filename = f"{job_id}_{clip_index:02d}_{safe_title}_{timestamp}.mp4"
         output_path = self.output_dir / output_filename
 
         # Calculate clip parameters
-        start_time = suggestion.start_time
-        duration = suggestion.end_time - suggestion.start_time
+        duration = end_time - start_time
 
-        logger.info(f"Creating clip: {start_time:.1f}s - {suggestion.end_time:.1f}s ({duration:.1f}s)")
+        logger.info(f"Creating clip: {start_time:.1f}s - {end_time:.1f}s ({duration:.1f}s)")
 
         # Build ffmpeg command
         cmd = self._build_ffmpeg_command(

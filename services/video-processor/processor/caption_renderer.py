@@ -31,10 +31,15 @@ class CaptionRenderer:
         # Brand cache
         self.brand_cache: Dict[str, Dict] = {}
 
-    def render_captions(self, clip_path: Path, suggestion: ClipSuggestion,
+    def render_captions(self, clip_path: Path, suggestion,
                        brand_id: str = None) -> Path:
-        """Add captions to a clip"""
+        """Add captions to a clip
 
+        Args:
+            clip_path: Path to the clip file
+            suggestion: ClipSuggestion object or dict with caption_text/hook
+            brand_id: Optional brand ID for styling
+        """
         clip_path = Path(clip_path)
 
         if not clip_path.exists():
@@ -43,8 +48,11 @@ class CaptionRenderer:
         # Get brand styling if available
         brand_style = self._get_brand_style(brand_id) if brand_id else {}
 
-        # Determine caption text
-        caption_text = suggestion.caption_text or suggestion.hook
+        # Determine caption text - handle both object and dict
+        if isinstance(suggestion, dict):
+            caption_text = suggestion.get('caption_text') or suggestion.get('hook') or suggestion.get('title', '')
+        else:
+            caption_text = suggestion.caption_text or suggestion.hook
 
         if not caption_text:
             logger.info("No caption text provided, skipping captions")

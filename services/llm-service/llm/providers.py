@@ -269,11 +269,22 @@ class MockProvider(LLMProvider):
                 'hook': 'You won\'t believe what we found!'
             })
         elif 'clip' in prompt.lower() or 'video' in prompt.lower():
+            # Try to extract duration from prompt for realistic mock times
+            import re
+            # Match "Duration: X.X seconds" or "duration": X.X
+            duration_match = re.search(r'duration[:\s]+(\d+\.?\d*)', prompt.lower())
+            video_duration = float(duration_match.group(1)) if duration_match else 60.0
+
+            # Generate clips that fit within the video duration
+            clip1_end = min(video_duration * 0.5, video_duration)
+            clip2_start = video_duration * 0.5
+            clip2_end = min(video_duration, clip2_start + 5)
+
             mock_response = json.dumps({
                 'clips': [
                     {
-                        'start_time': 10.0,
-                        'end_time': 40.0,
+                        'start_time': 0.0,
+                        'end_time': clip1_end,
                         'title': 'Meet the Maker',
                         'description': 'Introduction to the vendor',
                         'hook': 'Watch how this artisan creates amazing pieces!',
@@ -281,8 +292,8 @@ class MockProvider(LLMProvider):
                         'priority': 8
                     },
                     {
-                        'start_time': 45.0,
-                        'end_time': 75.0,
+                        'start_time': clip2_start,
+                        'end_time': clip2_end,
                         'title': 'Product Showcase',
                         'description': 'Highlighting the best products',
                         'hook': 'These handmade items are one of a kind',

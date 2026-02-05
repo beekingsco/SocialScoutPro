@@ -140,6 +140,107 @@ struct ServiceStatusResponse: Content {
 struct JobListItem: Content {
     let jobId: String
     let status: String
+    let videoPath: String?
+    let createdAt: String?
+}
+
+// MARK: - Job Queue Manager (File-Based)
+
+actor JobQueueManager {
+    static let shared = JobQueueManager()
+
+    private var queueFilePath: String {
+        // Match the Python services queue location
+        let projectRoot = FileManager.default.currentDirectoryPath
+            .components(separatedBy: "/services/").first ?? FileManager.default.currentDirectoryPath
+        return "\(projectRoot)/data/jobs/queue.json"
+    }
+
+    struct QueueData: Codable {
+        var jobs: [JobData]
+    }
+
+    struct JobData: Codable {
+        var id: String
+        var video_path: String
+        var status: String
+        var user_id: String?
+        var brand_id: String?
+        var options: [String: String]?
+        var created_at: String?
+        var started_at: String?
+        var completed_at: String?
+        var error: String?
+    }
+
+    private func readQueue() -> QueueData {
+        guard let data = FileManager.default.contents(atPath: queueFilePath),
+              let queue = try? JSONDecoder().decode(QueueData.self, from: data) else {
+            return QueueData(jobs: [])
+        }
+        return queue
+    }
+
+    private func writeQueue(_ queue: QueueData) {
+        guard let data = try? JSONEncoder().encode(queue) else { return }
+        let url = URL(fileURLWithPath: queueFilePath)
+
+        // Ensure directory exists
+        try? FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+
+        try? data.write(to: url)
+    }
+
+    func enqueue(videoPath: String, userId: String?, brandId: String?, options: [String: String]?) -> JobData {
+        var queue = readQueue()
+
+        let jobId = UUID().uuidString.lowercased().prefix(12)
+        let job = JobData(
+            id: String(jobId),
+            video_path: videoPath,
+            status: "pending",
+            user_id: userId,
+            brand_id: brandId,
+            options: options,
+            created_at: ISO8601DateFormatter().string(from: Date())
+        )
+
+        queue.jobs.append(job)
+        writeQueue(queue)
+
+        return job
+    }
+
+    func getJob(id: String) -> JobData? {
+        let queue = readQueue()
+        return queue.jobs.first { $0.id == id }
+    }
+
+    func getAllJobs(status: String? = nil, limit: Int = 50) -> [JobData] {
+        let queue = readQueue()
+        var jobs = queue.jobs
+
+        if let status = status {
+            jobs = jobs.filter { $0.status == status }
+        }
+
+        // Sort by created_at descending
+        jobs.sort { ($0.created_at ?? "") > ($1.created_at ?? "") }
+
+        return Array(jobs.prefix(limit))
+    }
+
+    func getStats() -> (pending: Int, processing: Int, completed: Int, failed: Int) {
+        let queue = readQueue()
+        let pending = queue.jobs.filter { $0.status == "pending" }.count
+        let processing = queue.jobs.filter { $0.status == "processing" }.count
+        let completed = queue.jobs.filter { $0.status == "completed" }.count
+        let failed = queue.jobs.filter { $0.status == "failed" }.count
+        return (pending, processing, completed, failed)
+    }
 }
 
 // MARK: - Routes
@@ -167,6 +268,9 @@ func routes(_ app: Application, config: ServerConfig) throws {
         let maxConcurrent = Int(ProcessInfo.processInfo.environment["VFM_MAX_CONCURRENT"] ?? "1") ?? 1
         let llmMode = ProcessInfo.processInfo.environment["VFM_LLM_MODE"] ?? "claude-api"
 
+        // Get real job stats from shared queue
+        let stats = await JobQueueManager.shared.getStats()
+
         return StatusResponse(
             status: "operational",
             profile: config.profile,
@@ -181,7 +285,11 @@ func routes(_ app: Application, config: ServerConfig) throws {
                 "llm_service": "stopped",
                 "file_watcher": "stopped"
             ],
-            jobs: JobStats(active: 0, queued: 0, completed: 0),
+            jobs: JobStats(
+                active: stats.processing,
+                queued: stats.pending,
+                completed: stats.completed
+            ),
             uptime: Date().timeIntervalSince(startTime)
         )
     }
@@ -196,13 +304,18 @@ func routes(_ app: Application, config: ServerConfig) throws {
             throw Abort(.badRequest, reason: "Video file not found: \(request.videoPath)")
         }
 
-        // Generate job ID
-        let jobId = UUID().uuidString.lowercased().prefix(8)
+        // Enqueue job in shared queue
+        let job = await JobQueueManager.shared.enqueue(
+            videoPath: request.videoPath,
+            userId: request.userId,
+            brandId: request.brandId,
+            options: nil
+        )
 
-        // In a full implementation, this would queue the job
-        // For now, return acknowledgment
+        req.logger.info("Queued job \(job.id) for \(request.videoPath)")
+
         return ProcessVideoResponse(
-            jobId: String(jobId),
+            jobId: job.id,
             status: "queued",
             message: "Video queued for processing",
             estimatedDuration: 60
@@ -268,27 +381,42 @@ func routes(_ app: Application, config: ServerConfig) throws {
     // Jobs endpoints
     let jobs = api.grouped("jobs")
 
-    jobs.get { req -> [JobListItem] in
-        // Placeholder - would fetch from job queue
-        return []
+    jobs.get { req async -> [JobListItem] in
+        let allJobs = await JobQueueManager.shared.getAllJobs(limit: 50)
+        return allJobs.map { job in
+            JobListItem(
+                jobId: job.id,
+                status: job.status,
+                videoPath: job.video_path,
+                createdAt: job.created_at
+            )
+        }
     }
 
-    jobs.get(":jobId") { req -> JobListItem in
+    jobs.get(":jobId") { req async throws -> JobListItem in
         guard let jobId = req.parameters.get("jobId") else {
             throw Abort(.badRequest)
         }
 
-        // Placeholder - would fetch job details
-        return JobListItem(jobId: jobId, status: "not_found")
+        if let job = await JobQueueManager.shared.getJob(id: jobId) {
+            return JobListItem(
+                jobId: job.id,
+                status: job.status,
+                videoPath: job.video_path,
+                createdAt: job.created_at
+            )
+        }
+
+        return JobListItem(jobId: jobId, status: "not_found", videoPath: nil, createdAt: nil)
     }
 
-    jobs.delete(":jobId") { req -> JobListItem in
+    jobs.delete(":jobId") { req async throws -> JobListItem in
         guard let jobId = req.parameters.get("jobId") else {
             throw Abort(.badRequest)
         }
 
-        // Placeholder - would cancel job
-        return JobListItem(jobId: jobId, status: "cancelled")
+        // Note: Would need to implement cancel in JobQueueManager
+        return JobListItem(jobId: jobId, status: "cancelled", videoPath: nil, createdAt: nil)
     }
 }
 

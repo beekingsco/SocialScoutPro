@@ -18,7 +18,6 @@ from dataclasses import dataclass, asdict
 from typing import Optional, List, Dict, Any
 from concurrent.futures import ThreadPoolExecutor
 import threading
-import queue
 
 # Add parent directory for shared modules
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -27,8 +26,11 @@ from processor.config import ProcessorConfig, load_config
 from processor.video_analyzer import VideoAnalyzer
 from processor.clip_generator import ClipGenerator
 from processor.caption_renderer import CaptionRenderer
-from processor.job_manager import JobManager, Job, JobStatus
 from processor.webhooks import WebhookClient
+from processor.llm_client import LLMClient
+
+# Import shared job queue
+from shared.job_queue import JobQueue, Job as QueueJob, JobStatus as QueueJobStatus
 
 # Setup logging
 logging.basicConfig(
@@ -48,15 +50,21 @@ class VideoProcessorService:
     def __init__(self, config: ProcessorConfig):
         self.config = config
         self.running = False
-        self.job_queue: queue.Queue = queue.Queue()
-        self.active_jobs: Dict[str, Job] = {}
+        self.active_jobs: Dict[str, QueueJob] = {}
+
+        # Initialize shared job queue
+        self.job_queue = JobQueue()
 
         # Initialize components
-        self.job_manager = JobManager(config)
         self.analyzer = VideoAnalyzer(config)
         self.clip_generator = ClipGenerator(config)
         self.caption_renderer = CaptionRenderer(config)
         self.webhook_client = WebhookClient(config)
+
+        # Initialize LLM client for clip suggestions
+        self.llm_client = LLMClient(
+            base_url=f"http://localhost:{config.llm_service_port if hasattr(config, 'llm_service_port') else 8081}"
+        )
 
         # Thread pool for concurrent processing (limited by config)
         self.executor = ThreadPoolExecutor(
@@ -106,16 +114,22 @@ class VideoProcessorService:
             d.mkdir(parents=True, exist_ok=True)
 
     def queue_video(self, video_path: str, user_id: str = None,
-                    brand_id: str = None, options: Dict = None) -> Job:
+                    brand_id: str = None, options: Dict = None) -> QueueJob:
         """Queue a video for processing"""
-        job = self.job_manager.create_job(
+        import hashlib
+        timestamp = datetime.now().isoformat()
+        hash_input = f"{video_path}:{timestamp}"
+        job_id = hashlib.sha256(hash_input.encode()).hexdigest()[:12]
+
+        job = QueueJob(
+            id=job_id,
             video_path=video_path,
             user_id=user_id,
             brand_id=brand_id,
             options=options or {}
         )
 
-        self.job_queue.put(job)
+        self.job_queue.enqueue(job)
         logger.info(f"Queued job {job.id} for {video_path}")
 
         # Notify OpenClaw
@@ -130,20 +144,19 @@ class VideoProcessorService:
         """Main loop to process job queue"""
         while self.running:
             try:
-                # Check for new jobs (with timeout to allow shutdown)
-                try:
-                    job = self.job_queue.get(timeout=1.0)
-                except queue.Empty:
-                    continue
-
                 # Check if we can start another job
                 active_count = len([j for j in self.active_jobs.values()
-                                   if j.status == JobStatus.PROCESSING])
+                                   if j.status == QueueJobStatus.PROCESSING])
 
                 if active_count >= self.config.max_concurrent_jobs:
-                    # Re-queue and wait
-                    self.job_queue.put(job)
                     time.sleep(0.5)
+                    continue
+
+                # Poll for next pending job from shared queue
+                job = self.job_queue.dequeue()
+                if job is None:
+                    # No pending jobs, wait and retry
+                    time.sleep(1.0)
                     continue
 
                 # Process the job
@@ -153,13 +166,10 @@ class VideoProcessorService:
             except Exception as e:
                 logger.error(f"Queue processing error: {e}")
 
-    def _process_video(self, job: Job):
+    def _process_video(self, job: QueueJob):
         """Process a single video job"""
         try:
-            job.status = JobStatus.PROCESSING
-            job.started_at = datetime.now()
-            self.job_manager.update_job(job)
-
+            job.status = QueueJobStatus.PROCESSING
             logger.info(f"[{job.id}] Starting processing: {job.video_path}")
 
             # Notify start
@@ -168,25 +178,35 @@ class VideoProcessorService:
                 'video_name': Path(job.video_path).name
             })
 
-            # Step 1: Analyze video
+            # Step 1: Analyze video (local analysis - scenes, metadata)
             logger.info(f"[{job.id}] Analyzing video...")
             analysis = self.analyzer.analyze(job.video_path)
-            job.metadata['analysis'] = asdict(analysis)
 
-            # Step 2: Get clip recommendations from LLM
-            logger.info(f"[{job.id}] Getting clip recommendations...")
-            clip_suggestions = self.analyzer.get_clip_suggestions(
-                analysis=analysis,
-                brand_id=job.brand_id,
-                max_clips=job.options.get('max_clips', self.config.max_clips_per_video)
+            # Step 2: Get clip recommendations from LLM Service
+            logger.info(f"[{job.id}] Getting clip recommendations from LLM service...")
+            max_clips = job.options.get('max_clips', self.config.max_clips_per_video)
+
+            llm_response = self.llm_client.analyze_video(
+                transcript=analysis.full_transcript if hasattr(analysis, 'full_transcript') else "",
+                scenes=[asdict(s) for s in analysis.scenes] if analysis.scenes else [],
+                metadata={
+                    'duration': analysis.metadata.duration if analysis.metadata else 0,
+                    'resolution': f"{analysis.metadata.width}x{analysis.metadata.height}" if analysis.metadata else '1080p',
+                    'fps': analysis.metadata.fps if analysis.metadata else 30,
+                },
+                brand_info={'brand_id': job.brand_id} if job.brand_id else None
             )
+
+            # Convert LLM response to clip suggestions
+            clip_suggestions = llm_response.get('clips', [])[:max_clips]
 
             # Step 3: Generate clips
             logger.info(f"[{job.id}] Generating {len(clip_suggestions)} clips...")
             output_clips = []
 
             for i, suggestion in enumerate(clip_suggestions):
-                logger.info(f"[{job.id}] Creating clip {i+1}/{len(clip_suggestions)}: {suggestion.title}")
+                title = suggestion.get('title', f'Clip {i+1}')
+                logger.info(f"[{job.id}] Creating clip {i+1}/{len(clip_suggestions)}: {title}")
 
                 clip_path = self.clip_generator.create_clip(
                     job=job,
@@ -205,18 +225,17 @@ class VideoProcessorService:
 
                 output_clips.append({
                     'path': str(clip_path),
-                    'title': suggestion.title,
-                    'description': suggestion.description,
-                    'duration': suggestion.end_time - suggestion.start_time,
-                    'suggested_platforms': suggestion.platforms
+                    'title': title,
+                    'description': suggestion.get('description', ''),
+                    'duration': suggestion.get('end_time', 0) - suggestion.get('start_time', 0),
+                    'suggested_platforms': suggestion.get('platforms', ['tiktok', 'instagram'])
                 })
 
-            # Complete the job
-            job.status = JobStatus.COMPLETED
-            job.completed_at = datetime.now()
-            job.output_paths = [c['path'] for c in output_clips]
-            job.metadata['clips'] = output_clips
-            self.job_manager.update_job(job)
+            # Mark job as complete in shared queue
+            self.job_queue.complete(job.id, result={
+                'clips': output_clips,
+                'output_paths': [c['path'] for c in output_clips]
+            })
 
             logger.info(f"[{job.id}] Processing complete - {len(output_clips)} clips generated")
 
@@ -225,15 +244,14 @@ class VideoProcessorService:
                 'job_id': job.id,
                 'video_name': Path(job.video_path).name,
                 'clips_generated': len(output_clips),
-                'output_paths': job.output_paths
+                'output_paths': [c['path'] for c in output_clips]
             })
 
         except Exception as e:
             logger.error(f"[{job.id}] Processing failed: {e}", exc_info=True)
-            job.status = JobStatus.FAILED
-            job.error = str(e)
-            job.completed_at = datetime.now()
-            self.job_manager.update_job(job)
+
+            # Mark job as failed in shared queue
+            self.job_queue.fail(job.id, str(e))
 
             # Notify failure
             self.webhook_client.send('video_processing_failed', {
@@ -246,9 +264,9 @@ class VideoProcessorService:
             # Remove from active jobs
             self.active_jobs.pop(job.id, None)
 
-    def get_job_status(self, job_id: str) -> Optional[Job]:
+    def get_job_status(self, job_id: str) -> Optional[QueueJob]:
         """Get status of a job"""
-        return self.job_manager.get_job(job_id)
+        return self.job_queue.get_job(job_id)
 
 
 def main():

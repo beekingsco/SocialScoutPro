@@ -27,6 +27,7 @@ from watcher.fsevents_monitor import FSEventsMonitor
 from watcher.polling_monitor import PollingMonitor
 from watcher.api_client import APIClient
 from watcher.webhook_notifier import WebhookNotifier
+from watcher.job_submitter import JobSubmitter
 
 # Setup logging
 logging.basicConfig(
@@ -66,6 +67,7 @@ class FileWatcherService:
         # Initialize components
         self.api_client = APIClient(config)
         self.webhook_notifier = WebhookNotifier(config)
+        self.job_submitter = JobSubmitter()
 
         # Choose monitor based on config
         if config.use_fsevents:
@@ -276,9 +278,9 @@ class FileWatcherService:
             'checksum': checksum
         })
 
-        # Submit to API for processing
+        # Submit job to shared queue
         try:
-            result = self.api_client.process_video(
+            job = self.job_submitter.submit(
                 video_path=str(path),
                 options={
                     'source': 'file-watcher',
@@ -286,19 +288,15 @@ class FileWatcherService:
                 }
             )
 
-            if result.get('job_id'):
-                logger.info(f"  Queued job: {result['job_id']}")
+            logger.info(f"  Queued job: {job.id}")
 
-                self.webhook_notifier.notify('processing_queued', {
-                    'file_name': path.name,
-                    'job_id': result['job_id']
-                })
-            else:
-                logger.warning(f"  Failed to queue: {result.get('error', 'Unknown error')}")
-                self.processing_files.discard(file_key)
+            self.webhook_notifier.notify('processing_queued', {
+                'file_name': path.name,
+                'job_id': job.id
+            })
 
         except Exception as e:
-            logger.error(f"  API error: {e}")
+            logger.error(f"  Queue error: {e}")
             self.processing_files.discard(file_key)
 
             self.webhook_notifier.notify('processing_error', {
