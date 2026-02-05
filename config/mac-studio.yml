@@ -1,0 +1,98 @@
+# Visit First Monday - Mac Studio Configuration
+# Profile: Production / High Performance (192GB)
+
+profile:
+  name: mac-studio
+  description: "Mac Studio M3 Ultra - Production Mode"
+
+hardware:
+  ram_limit_gb: 192
+  reserved_system_gb: 16  # Leave for macOS + other apps
+  available_for_processing_gb: 176
+
+video:
+  max_concurrent_jobs: 8
+  max_resolution: 4096  # 4K
+  output_resolution: 4096
+  codec: h265  # HEVC for better compression
+  quality_preset: slow  # Best quality
+
+  # FFmpeg settings for high performance
+  ffmpeg:
+    threads: 0  # Auto (use all cores)
+    max_memory_mb: 16384
+    hardware_accel: videotoolbox
+
+  # Processing limits
+  limits:
+    max_input_duration_minutes: 120
+    max_input_size_mb: 20480  # 20GB
+    max_clips_per_video: 20
+
+transcription:
+  # Use Whisper.cpp with large model for accuracy
+  engine: whisper-cpp
+  model: large-v3  # ~3GB RAM, best accuracy
+  language: auto  # Auto-detect
+
+llm:
+  mode: local
+  provider: openai-compatible
+  base_url: http://localhost:8080/v1
+  model: kimi2.5
+
+  # Local model can handle more
+  limits:
+    max_tokens_per_request: 8000
+    max_requests_per_video: 10
+
+rendering:
+  # Advanced rendering with Metal acceleration
+  mode: advanced
+  metal_acceleration: true
+
+  captions:
+    enabled: true
+    font_size: 64
+    max_lines: 3
+    animation: fade  # Smooth animations
+
+  overlays:
+    enabled: true
+    complexity: high  # Gradients, shadows, effects
+    logo_animation: true
+    brand_intro: true  # Animated brand intros
+
+paths:
+  uploads: data/uploads
+  processing: data/processing
+  output: data/output
+  database: data/database.db
+
+services:
+  api_server:
+    port: 3000
+    host: 0.0.0.0  # Allow network access
+
+  file_watcher:
+    poll_interval_seconds: 1
+    use_fsevents: true
+
+  video_processor:
+    work_dir: data/processing
+    cleanup_after_hours: 72
+
+  llm_local:
+    url: http://localhost:8080/v1
+    health_check: /health
+
+openclaw:
+  enabled: true
+  task_dir: openclaw/tasks/queue
+  webhook_url: http://localhost:3000/api/openclaw/webhook
+
+logging:
+  level: debug
+  file: logs/vfm.log
+  max_size_mb: 200
+  rotate_count: 5

@@ -1,0 +1,13 @@
+# Visit First Monday - File Watcher Dependencies
+
+# Configuration
+PyYAML>=6.0
+
+# File system monitoring (choose one)
+watchdog>=3.0.0  # Cross-platform, recommended
+
+# Native macOS FSEvents (optional, faster)
+# fsevents>=0.3  # Only works on macOS
+
+# Development
+pytest>=7.4.0

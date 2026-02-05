@@ -1,0 +1,13 @@
+# Visit First Monday - LLM Service Dependencies
+
+# Configuration
+PyYAML>=6.0
+
+# Claude API (Mac Mini mode)
+anthropic>=0.18.0
+
+# OpenAI-compatible API (for local LLMs)
+openai>=1.12.0
+
+# Development
+pytest>=7.4.0

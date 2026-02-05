@@ -1,0 +1,95 @@
+# Visit First Monday - Git Ignore
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+ENV/
+.venv/
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Swift / Xcode
+.build/
+.swiftpm/
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+*.dSYM
+*.ipa
+*.app
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+credentials.json
+secrets.yml
+
+# Logs
+logs/*.log
+*.log
+
+# Data directories (keep structure, ignore contents)
+data/uploads/*
+data/processing/*
+data/output/*
+!data/uploads/.gitkeep
+!data/processing/.gitkeep
+!data/output/.gitkeep
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# OpenClaw task queue (runtime data)
+openclaw/tasks/queue/*
+openclaw/tasks/completed/*
+openclaw/tasks/failed/*
+!openclaw/tasks/queue/.gitkeep
+!openclaw/tasks/completed/.gitkeep
+!openclaw/tasks/failed/.gitkeep
+
+# State file (runtime)
+logs/state.json
+logs/pids/
+
+# Jobs file (runtime)
+data/jobs.json
+
+# Test artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+*.cover
+
+# Temporary files
+*.tmp
+*.temp
+/tmp/
+
+# Package manager locks (optional - remove if you want to track)
+# package-lock.json
+# Pipfile.lock

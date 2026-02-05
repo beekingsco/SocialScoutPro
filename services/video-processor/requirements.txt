@@ -1,0 +1,18 @@
+# Visit First Monday - Video Processor Dependencies
+
+# Configuration
+PyYAML>=6.0
+
+# LLM Clients
+anthropic>=0.18.0
+openai>=1.12.0
+
+# Transcription (optional - can use whisper.cpp instead)
+# openai-whisper>=20231117
+
+# Utilities
+python-dateutil>=2.8.2
+
+# Development
+pytest>=7.4.0
+pytest-asyncio>=0.21.0

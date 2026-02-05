@@ -1,0 +1,92 @@
+# Visit First Monday - Mac Mini Configuration
+# Profile: Testing / Low Memory (16GB)
+
+profile:
+  name: mac-mini
+  description: "Mac Mini 16GB - Testing Mode"
+
+hardware:
+  ram_limit_gb: 16
+  reserved_system_gb: 4  # Leave for macOS
+  available_for_processing_gb: 12
+
+video:
+  max_concurrent_jobs: 1
+  max_resolution: 1080
+  output_resolution: 1080
+  codec: h264
+  quality_preset: medium  # faster encoding, less memory
+
+  # FFmpeg memory limits
+  ffmpeg:
+    threads: 4
+    max_memory_mb: 2048
+    hardware_accel: videotoolbox  # Apple's hardware encoder
+
+  # Processing limits
+  limits:
+    max_input_duration_minutes: 30
+    max_input_size_mb: 2048
+    max_clips_per_video: 5
+
+transcription:
+  # Use Whisper.cpp with small model for low memory
+  engine: whisper-cpp
+  model: small  # ~500MB RAM
+  language: en
+
+llm:
+  mode: claude-api
+  provider: anthropic
+  model: claude-sonnet-4-5
+  # API key from environment: ANTHROPIC_API_KEY
+
+  # Request limits to manage costs
+  limits:
+    max_tokens_per_request: 2000
+    max_requests_per_video: 3
+
+rendering:
+  # Simple text overlays only (no complex graphics)
+  mode: simple
+  metal_acceleration: false  # Save memory
+
+  captions:
+    enabled: true
+    font_size: 48
+    max_lines: 2
+    animation: none  # No fancy animations
+
+  overlays:
+    enabled: true
+    complexity: low  # Text only, no gradients
+
+paths:
+  uploads: data/uploads
+  processing: data/processing
+  output: data/output
+  database: data/database.db
+
+services:
+  api_server:
+    port: 3000
+    host: 127.0.0.1
+
+  file_watcher:
+    poll_interval_seconds: 2
+    use_fsevents: true
+
+  video_processor:
+    work_dir: data/processing
+    cleanup_after_hours: 24
+
+openclaw:
+  enabled: true
+  task_dir: openclaw/tasks/queue
+  webhook_url: http://localhost:3000/api/openclaw/webhook
+
+logging:
+  level: info
+  file: logs/vfm.log
+  max_size_mb: 50
+  rotate_count: 3

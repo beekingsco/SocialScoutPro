@@ -1,0 +1,148 @@
+# Visit First Monday - OpenClaw Integration Configuration
+# Agent control and automation settings
+
+openclaw:
+  version: "1.0"
+  system_name: "visit-first-monday"
+
+# API endpoints for agent control
+api:
+  base_url: http://localhost:3000/api
+
+  endpoints:
+    # Health and status
+    health: GET /health
+    status: GET /api/status
+
+    # Video processing
+    process_video: POST /api/process-video
+    job_status: GET /api/jobs/{job_id}
+    cancel_job: DELETE /api/jobs/{job_id}
+    list_jobs: GET /api/jobs
+
+    # Timeline management
+    timeline: GET /api/timeline
+    schedule_post: POST /api/schedule-post
+    update_post: PUT /api/posts/{post_id}
+    delete_post: DELETE /api/posts/{post_id}
+
+    # Service control
+    restart_service: POST /api/services/{service}/restart
+    service_status: GET /api/services/{service}/status
+
+# Task queue configuration
+tasks:
+  queue_dir: openclaw/tasks/queue
+  completed_dir: openclaw/tasks/completed
+  failed_dir: openclaw/tasks/failed
+
+  # Task types the system accepts
+  types:
+    - process_video
+    - schedule_post
+    - update_brand
+    - restart_service
+    - health_check
+    - generate_report
+
+  # Task file format
+  format:
+    type: json
+    schema:
+      id: string       # Unique task ID
+      type: string     # Task type from types list
+      priority: int    # 1-10, higher = more urgent
+      payload: object  # Task-specific data
+      created_at: iso8601
+
+# Webhooks - notify OpenClaw of events
+webhooks:
+  enabled: true
+  retry_count: 3
+  retry_delay_seconds: 5
+
+  events:
+    video_processing_started:
+      description: "Fired when video processing begins"
+      payload:
+        - job_id
+        - video_name
+        - estimated_duration
+
+    video_processing_complete:
+      description: "Fired when video processing finishes"
+      payload:
+        - job_id
+        - video_name
+        - clips_generated
+        - output_paths
+
+    video_processing_failed:
+      description: "Fired when video processing fails"
+      payload:
+        - job_id
+        - video_name
+        - error_message
+        - error_code
+
+    post_scheduled:
+      description: "Fired when a post is scheduled"
+      payload:
+        - post_id
+        - platform
+        - scheduled_time
+
+    system_error:
+      description: "Fired on critical system errors"
+      payload:
+        - service
+        - error_message
+        - severity
+
+    service_status_change:
+      description: "Fired when a service starts/stops"
+      payload:
+        - service
+        - old_status
+        - new_status
+
+# State file for agent to read current system status
+state:
+  file: logs/state.json
+  update_interval_seconds: 5
+
+  # Fields available in state file
+  fields:
+    - hardware.machine_type
+    - hardware.ram_gb
+    - profile.name
+    - limits.max_concurrent_jobs
+    - services.api_server
+    - services.video_processor
+    - services.llm_service
+    - services.file_watcher
+    - jobs.active_count
+    - jobs.queue_length
+    - system.cpu_usage
+    - system.memory_usage
+
+# Authentication for API access
+auth:
+  type: api_key
+  header: X-OpenClaw-Key
+  # Key stored in environment: OPENCLAW_API_KEY
+
+# Rate limiting
+rate_limits:
+  requests_per_minute: 60
+  burst: 10
+
+# Monitoring
+monitoring:
+  health_check_interval_seconds: 30
+  metrics_endpoint: GET /api/metrics
+
+  alerts:
+    high_memory_threshold_percent: 85
+    high_cpu_threshold_percent: 90
+    job_timeout_minutes: 30
