@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Visit First Monday - File Watcher Service
+Social Scout Pro - File Watcher Service
 Monitors uploads directory and triggers video processing
 """
 
@@ -317,7 +317,7 @@ def main():
     """Main entry point"""
     print("""
     ╔═══════════════════════════════════════════════╗
-    ║   Visit First Monday - File Watcher           ║
+    ║   Social Scout Pro - File Watcher           ║
     ╚═══════════════════════════════════════════════╝
     """)
 

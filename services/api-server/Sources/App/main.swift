@@ -324,7 +324,7 @@ struct VFMAPIServer {
         print("""
 
         ╔═══════════════════════════════════════════════╗
-        ║     Visit First Monday - API Server           ║
+        ║     Social Scout Pro - API Server           ║
         ╠═══════════════════════════════════════════════╣
         ║  Profile: \(config.profile.padding(toLength: 35, withPad: " ", startingAt: 0)) ║
         ║  Host:    \(config.host.padding(toLength: 35, withPad: " ", startingAt: 0)) ║

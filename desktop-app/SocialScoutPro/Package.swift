@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "VisitFirstMonday",
+    name: "SocialScoutPro",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "VisitFirstMonday", targets: ["VisitFirstMonday"])
+        .executable(name: "SocialScoutPro", targets: ["SocialScoutPro"])
     ],
     dependencies: [
         // Keychain access for secure credential storage
@@ -15,7 +15,7 @@ let package = Package(
     ],
     targets: [
         .executableTarget(
-            name: "VisitFirstMonday",
+            name: "SocialScoutPro",
             dependencies: [
                 "KeychainAccess",
             ],

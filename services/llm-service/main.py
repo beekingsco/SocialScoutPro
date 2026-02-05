@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Visit First Monday - LLM Service
+Social Scout Pro - LLM Service
 Unified interface for Claude API and local LLM (Kimi2.5)
 """
 
@@ -406,7 +406,7 @@ def main():
     """Main entry point"""
     print("""
     ╔═══════════════════════════════════════════════╗
-    ║   Visit First Monday - LLM Service            ║
+    ║   Social Scout Pro - LLM Service            ║
     ╚═══════════════════════════════════════════════╝
     """)
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hardware Detection Script for Visit First Monday
+# Hardware Detection Script for Social Scout Pro
 # Auto-detects Mac Mini vs Mac Studio and sets appropriate profile
 
 set -e
@@ -15,7 +15,7 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
-echo -e "${BLUE}=== Visit First Monday Hardware Detection ===${NC}"
+echo -e "${BLUE}=== Social Scout Pro Hardware Detection ===${NC}"
 echo ""
 
 # Get system info

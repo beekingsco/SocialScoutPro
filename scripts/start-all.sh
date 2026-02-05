@@ -1,5 +1,5 @@
 #!/bin/bash
-# Start all Visit First Monday services
+# Start all Social Scout Pro services
 
 set -e
 
@@ -17,7 +17,7 @@ NC='\033[0m'
 
 mkdir -p "$LOG_DIR" "$PID_DIR"
 
-echo -e "${BLUE}=== Starting Visit First Monday Services ===${NC}"
+echo -e "${BLUE}=== Starting Social Scout Pro Services ===${NC}"
 echo ""
 
 # Load or detect hardware profile

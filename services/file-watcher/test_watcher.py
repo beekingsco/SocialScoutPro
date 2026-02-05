@@ -228,7 +228,7 @@ def test_video_detection():
 def main():
     """Run all tests"""
     print("=" * 50)
-    print("Visit First Monday - File Watcher Tests")
+    print("Social Scout Pro - File Watcher Tests")
     print("=" * 50)
 
     # Change to project root

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stop all Visit First Monday services
+# Stop all Social Scout Pro services
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
@@ -11,7 +11,7 @@ YELLOW='\033[1;33m'
 RED='\033[0;31m'
 NC='\033[0m'
 
-echo "=== Stopping Visit First Monday Services ==="
+echo "=== Stopping Social Scout Pro Services ==="
 echo ""
 
 # Function to stop a service

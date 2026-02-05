@@ -335,7 +335,7 @@ struct VideoUploadView: View {
 
         // Copy file to uploads directory
         let uploadsDir = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("visit-first-monday/data/uploads")
+            .appendingPathComponent("social-scout-pro/data/uploads")
 
         do {
             try FileManager.default.createDirectory(at: uploadsDir, withIntermediateDirectories: true)

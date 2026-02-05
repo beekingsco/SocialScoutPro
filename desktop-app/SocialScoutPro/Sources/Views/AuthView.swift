@@ -25,7 +25,7 @@ struct AuthView: View {
                         .font(.system(size: 80))
                         .foregroundColor(.white)
 
-                    Text("Visit First Monday")
+                    Text("Social Scout Pro")
                         .font(.system(size: 42, weight: .bold, design: .rounded))
                         .foregroundColor(.white)
 

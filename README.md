@@ -1,4 +1,4 @@
-# Visit First Monday
+# Social Scout Pro
 
 Automated video processing system for First Monday Trade Days vendors. Creates social media clips from uploaded videos with AI-powered clip suggestions, captions, and scheduling.
 

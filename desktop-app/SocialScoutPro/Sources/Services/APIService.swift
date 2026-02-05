@@ -18,7 +18,7 @@ class APIService {
     }()
 
     private var authToken: String? {
-        Keychain(service: "com.visitfirstmonday.app")["auth_token"]
+        Keychain(service: "com.socialscoutpro.app")["auth_token"]
     }
 
     // MARK: - Generic Request

@@ -254,7 +254,7 @@ def test_llm_service_mock():
 def main():
     """Run all tests"""
     print("=" * 50)
-    print("Visit First Monday - LLM Service Tests")
+    print("Social Scout Pro - LLM Service Tests")
     print("=" * 50)
 
     # Change to project root

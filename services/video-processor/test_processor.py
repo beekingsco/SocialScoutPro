@@ -257,7 +257,7 @@ def create_test_video():
 def main():
     """Run all tests"""
     print("=" * 50)
-    print("Visit First Monday - Video Processor Tests")
+    print("Social Scout Pro - Video Processor Tests")
     print("=" * 50)
 
     # Change to project root

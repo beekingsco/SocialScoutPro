@@ -4,7 +4,7 @@ import KeychainAccess
 // MARK: - Auth Service
 
 class AuthService {
-    private let keychain = Keychain(service: "com.visitfirstmonday.app")
+    private let keychain = Keychain(service: "com.socialscoutpro.app")
     private let apiService = APIService()
 
     private let tokenKey = "auth_token"

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Visit First Monday - Video Processor Service
+Social Scout Pro - Video Processor Service
 Processes uploaded videos into social media clips
 """
 
@@ -255,7 +255,7 @@ def main():
     """Main entry point"""
     print("""
     ╔═══════════════════════════════════════════════╗
-    ║   Visit First Monday - Video Processor        ║
+    ║   Social Scout Pro - Video Processor        ║
     ╚═══════════════════════════════════════════════╝
     """)
 
